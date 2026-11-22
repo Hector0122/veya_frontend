@@ -47,12 +47,15 @@ function serverMessage(error: unknown): string | undefined {
 export function useBookSuggestionMutations() {
   const queryClient = useQueryClient();
 
-  // Sacar la sugerencia de la sección sin volver a pedir la lista: pedirla
-  // vacía haría que el backend genere un lote nuevo con IA.
-  const removeFromCurrent = (id: string) =>
+  // Sacar la sugerencia al instante y volver a pedir la lista: el backend
+  // completa el hueco con otro libro (sin IA) para mantener siempre la misma
+  // cantidad.
+  const removeFromCurrent = (id: string) => {
     queryClient.setQueryData<BookSuggestion[]>(queryKeys.bookRecommendations(), (prev) =>
       prev?.filter((s) => s.id !== id),
     );
+    queryClient.invalidateQueries({ queryKey: queryKeys.bookRecommendations() });
+  };
 
   const save = useMutation({
     mutationFn: (id: string) => catalogService.updateBookSuggestion(id, 'saved'),
