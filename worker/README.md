@@ -3,7 +3,7 @@
 API de veya en un Cloudflare Worker con D1. Mismo contrato que el backend Nest
 (`/catalog/*`, `/tracking`), ahora bajo `/api`, sin usuarios ni login: todo
 `/api/*` exige la llave personal `Authorization: Bearer <SYNC_TOKEN>`.
-En la etapa 3 este mismo Worker servirá la PWA (assets estáticos), como viñeta.
+Este mismo Worker sirve la PWA (`../web/dist`, assets estáticos), como viñeta.
 
 ```sh
 pnpm install
@@ -11,7 +11,9 @@ pnpm test            # vitest: D1 falso sobre node:sqlite con las migraciones re
 pnpm typecheck
 pnpm migrate:local   # D1 local para wrangler dev
 cp .dev.vars.example .dev.vars   # y pon una SYNC_TOKEN cualquiera
-pnpm dev             # http://localhost:8787/api/...
+pnpm build:web       # compila ../web (wrangler exige que ../web/dist exista)
+pnpm dev             # http://localhost:8787 (PWA) y /api/...
+pnpm deploy          # compila ../web y despliega
 ```
 
 | Carpeta | Qué hay |
