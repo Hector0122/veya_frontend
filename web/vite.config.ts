@@ -8,7 +8,7 @@ process.env.VITE_APP_VERSION ??= (() => {
   try { return execSync('git describe --tags --always --dirty', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { return 'dev' }
 })()
 
-// Mismos colores que src/theme/colors.ts (fondo oscuro de Veya).
+// = --background oscuro de src/tokens.css (el manifest no puede leer variables CSS).
 const FONDO = '#0A0B0D'
 
 export default defineConfig({
@@ -32,7 +32,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,ttf}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         navigateFallbackDenylist: [/^\/api\//],
         // Pósters y portadas: se guardan al verlos, así la lista se ve sin internet.
         runtimeCaching: [

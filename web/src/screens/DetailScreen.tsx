@@ -8,7 +8,6 @@ import { useTrackingMutations } from '../hooks/queries/useTrackingMutations'
 import { useFavorite } from '../hooks/useFavorite'
 import { Icon } from '../Icon'
 import { back } from '../router'
-import { colors } from '../theme/colors'
 import { Toast } from '../toast'
 import { BOOK_STATUSES, BOOK_STATUS_LABELS, CONTENT_STATUSES, CONTENT_STATUS_LABELS, type ContentStatus, type UserContent } from '../types/tracking'
 import { formatAuthors, formatContentType, formatGenres, formatYear, readingPercent } from '../utils/format'
@@ -110,7 +109,7 @@ export function DetailScreen({ contentId }: { contentId: string }) {
                     role="radio"
                     aria-checked={selected}
                     className={selected ? 'activo' : ''}
-                    style={selected ? { color: colors.status[status], borderColor: colors.status[status] } : undefined}
+                    style={selected ? { color: `var(--status-${status})`, borderColor: `var(--status-${status})` } : undefined}
                     onClick={() => changeStatus(status)}
                   >
                     {labels[status]}
