@@ -67,7 +67,8 @@ export const TOKEN = 'test-token-0123456789'
 
 export function createHarness(env: Partial<Env> = {}) {
   const { d1, sqlite } = createFakeD1()
-  const fullEnv: Env = { DB: d1, SYNC_TOKEN: TOKEN, TMDB_API_KEY: 'tmdb-key', ...env }
+  const ASSETS = { fetch: async () => new Response('pwa') } as unknown as Fetcher
+  const fullEnv: Env = { DB: d1, ASSETS, SYNC_TOKEN: TOKEN, TMDB_API_KEY: 'tmdb-key', ...env }
   const call = async (method: string, path: string, body?: unknown, token: string | null = TOKEN) => {
     const headers: Record<string, string> = {}
     if (token !== null) headers.authorization = `Bearer ${token}`

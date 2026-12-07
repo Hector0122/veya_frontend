@@ -100,8 +100,7 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
-    // shortcut: sin PWA todavía; en la etapa 3 lo que no es /api/* lo sirve env.ASSETS.
-    if (!url.pathname.startsWith('/api/')) return json({ statusCode: 404, message: 'No encontrado' }, 404)
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
     const path = url.pathname.slice(4)
     try {
       if (!(await isAuthorized(req, env.SYNC_TOKEN))) throw new HttpError(401, 'Llave incorrecta', 'UnauthorizedException')
