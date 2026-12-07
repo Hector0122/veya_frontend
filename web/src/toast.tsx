@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-// Lo mismo que react-native-toast-message en la app nativa: los hooks llaman
+// Misma API que react-native-toast-message (la usaba la app nativa): los hooks llaman
 // `Toast.show({ type, text1 })` y <Toaster /> los muestra unos segundos.
 type Item = { id: number; type: 'success' | 'error'; text1: string }
 

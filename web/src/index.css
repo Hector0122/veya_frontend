@@ -1,4 +1,4 @@
-/* Colores: variables que pone src/tema.ts desde src/theme/colors.ts (los de la app nativa). */
+/* Colores: variables que pone src/tema.ts desde src/theme/colors.ts. */
 @font-face { font-family: 'Archivo Black'; src: url('/fonts/ArchivoBlack-Regular.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/IBMPlexMono-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
 
