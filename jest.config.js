@@ -20,6 +20,9 @@ module.exports = {
   // pnpm guarda todo bajo node_modules/.pnpm/; hay que dejarlo pasar o se ignora todo.
   transformIgnorePatterns: [`node_modules/(?!(\\.pnpm|${modulesToTransform})/)`],
   setupFiles: ['react-native-gesture-handler/jestSetup'],
+  // worker/ es otro paquete (Cloudflare Worker) con sus propios tests en vitest.
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/worker/'],
+  modulePathIgnorePatterns: ['<rootDir>/worker/'],
   // Reanimated/Worklets necesitan el módulo nativo; en tests van sus mocks oficiales.
   moduleNameMapper: {
     '^react-native-reanimated$': 'react-native-reanimated/mock',
