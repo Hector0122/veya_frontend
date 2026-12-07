@@ -5,10 +5,8 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import './index.css'
 import { queryPersistOptions } from './services/queryPersister'
-import { aplicarTema } from './tema'
 import { Toaster } from './toast'
 
-aplicarTema()
 // pide al navegador que no borre la caché guardada cuando falte espacio
 navigator.storage?.persist?.().catch(() => {})
 
