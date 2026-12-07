@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "veya",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    // database_id lo da `wrangler d1 create veya` (ver README.md). En local (`wrangler dev`) no hace falta.
+    { "binding": "DB", "database_name": "veya", "database_id": "REEMPLAZAR-CON-EL-ID-DE-wrangler-d1-create", "migrations_dir": "migrations" }
+  ]
+  // Secretos (`wrangler secret put <NOMBRE>`, nunca en este archivo):
+  //   SYNC_TOKEN      llave personal: todo /api/* la exige como `Authorization: Bearer ...`
+  //   TMDB_API_KEY    películas y series
+  //   GROQ_API_KEY    IA de libros (principal)
+  //   GEMINI_API_KEY  IA de libros (respaldo)
+  // En local van en .dev.vars (ver .dev.vars.example).
+}
