@@ -4,7 +4,6 @@ import { useMyBooks } from '../hooks/queries/useBooks'
 import { useMyList } from '../hooks/queries/useMyList'
 import { Icon } from '../Icon'
 import { olvidarLlave } from '../llave'
-import { colors } from '../theme/colors'
 import { BOOK_STATUS_LABELS, CONTENT_STATUS_LABELS, type ContentStatus, type UserContent } from '../types/tracking'
 
 const STATUS_ORDER: ContentStatus[] = ['viendo', 'pendiente', 'terminado', 'abandonado']
@@ -111,14 +110,14 @@ function StatsCard({
       {summary.total > 0 ? (
         <div className="stats-barra">
           {STATUS_ORDER.map((status) =>
-            summary.byStatus[status] > 0 ? <div key={status} style={{ flex: summary.byStatus[status], background: colors.status[status] }} /> : null,
+            summary.byStatus[status] > 0 ? <div key={status} style={{ flex: summary.byStatus[status], background: `var(--status-${status})` }} /> : null,
           )}
         </div>
       ) : null}
       <ul className="leyenda">
         {STATUS_ORDER.map((status) => (
           <li key={status}>
-            <span className="punto" style={{ background: colors.status[status] }} />
+            <span className="punto" style={{ background: `var(--status-${status})` }} />
             <span>{labels[status]}</span>
             <strong>{summary.byStatus[status]}</strong>
           </li>
