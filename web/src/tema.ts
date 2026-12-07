@@ -1,6 +1,6 @@
 import { colors } from './theme/colors'
 
-/** Pasa los colores de src/theme/colors.ts (los mismos de la app nativa) a variables CSS. */
+/** Pasa los colores de src/theme/colors.ts a variables CSS. */
 export function aplicarTema() {
   const s = document.documentElement.style
   for (const [nombre, valor] of Object.entries(colors)) {
