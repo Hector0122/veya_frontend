@@ -2,6 +2,7 @@ import { mdiMagnify } from '@mdi/js'
 import { useMemo } from 'react'
 import { BookRecommendationsSection } from '../components/BookRecommendationsSection'
 import { ContentRow } from '../components/ContentRow'
+import { ElegirLibro } from '../components/ElegirLibro'
 import { HomeHero } from '../components/HomeHero'
 import { useMyBooks } from '../hooks/queries/useBooks'
 import { useMyList } from '../hooks/queries/useMyList'
@@ -47,6 +48,8 @@ export function HomeScreen() {
           <span className="solo-escritorio">Buscar películas, series, anime o libros</span>
         </a>
       </header>
+
+      <ElegirLibro />
 
       {current ? (
         <HomeHero
