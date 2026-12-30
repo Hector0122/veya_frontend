@@ -1,4 +1,4 @@
-export type ContentSource = 'tmdb' | 'anilist' | 'openlibrary';
+export type ContentSource = 'tmdb' | 'anilist' | 'openlibrary' | 'vellum';
 export type ContentType = 'movie' | 'series' | 'anime' | 'book';
 
 export interface Content {

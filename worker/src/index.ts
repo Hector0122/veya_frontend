@@ -1,6 +1,8 @@
 // API de veya: el mismo contrato que el backend Nest (/catalog/*, /tracking)
 // bajo /api, con D1 en vez de Postgres. Sin cuentas: todo /api/* exige la
-// llave personal (secreto SYNC_TOKEN).
+// llave personal (secreto SYNC_TOKEN). Vellum entra por la clase `Avances`
+// (service binding), y Veya le avisa a Vital lo que lees y ves.
+import { WorkerEntrypoint } from 'cloudflare:workers'
 import { aiClient } from './ai/ai.service'
 import { isAuthorized } from './auth'
 import { catalogService } from './catalog/catalog.service'
@@ -8,10 +10,22 @@ import { ContentType } from './common/constants/content.constants'
 import type { Env } from './env'
 import { badRequest, HttpError } from './http'
 import { bookRecommendationsService } from './recommendations/book-recommendations.service'
+import { elegir, porElegir, recibirAvances, type Eleccion } from './lecturas'
 import { recommendationsService } from './recommendations/recommendations.service'
 import { tmdbClient } from './tmdb/tmdb.service'
 import { trackingService } from './tracking/tracking.service'
 import { isUuid, STATUSES, validate } from './validate'
+import { hoyEn, marcar, marcarCambio, reintentarDias, sincronizarDia } from './vital'
+
+/** Lo que falta hacer después de contestar (en tests se puede esperar). */
+type Contexto = Pick<ExecutionContext, 'waitUntil'>
+
+/** Lo que otras apps de la cuenta pueden llamar por service binding (entrypoint "Avances"). */
+export class Avances extends WorkerEntrypoint<Env> {
+  dejar(app: string, lista: unknown) {
+    return recibirAvances(this.env, app, lista)
+  }
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
@@ -35,13 +49,19 @@ async function readBody(req: Request): Promise<unknown> {
   }
 }
 
-async function route(req: Request, env: Env, url: URL, path: string): Promise<Response> {
+async function route(req: Request, env: Env, url: URL, path: string, ctx?: Contexto): Promise<Response> {
   const tmdb = tmdbClient(env.TMDB_API_KEY)
   const catalog = catalogService(env.DB, tmdb)
   const tracking = trackingService(env.DB)
   const books = () => bookRecommendationsService(env.DB, aiClient(env), catalog)
   const method = req.method
   let m: RegExpMatchArray | null
+  // Vital se entera después de contestar: guardar en Veya no espera a otra app. Si falla, queda pendiente.
+  const despues = async (tarea: Promise<unknown>) => {
+    const t = tarea.catch((e) => console.error('vital:', String(e).slice(0, 100)))
+    if (ctx) ctx.waitUntil(t)
+    else await t
+  }
 
   // Rutas fijas primero: si no, /catalog/:id las capturaría como si fueran un id.
   if (method === 'GET' && path === '/catalog/search') return json(await catalog.search(searchQuery(url)))
@@ -66,6 +86,7 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
         { status: url.searchParams.get('status') ?? undefined, type: url.searchParams.get('type') ?? undefined },
         { status: { oneOf: STATUSES }, type: { oneOf: TYPES } },
       ) as { status?: string; type?: string }
+      await despues(reintentarDias(env)) // al abrir la app se reintenta lo que Vital no recibió
       return json(await tracking.list({ ...filters, favorite: url.searchParams.get('favorite') ?? undefined }))
     }
     if (method === 'POST') {
@@ -74,7 +95,10 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
         { contentId: 'uuid', status: { oneOf: STATUSES }, rating: { int: [1, 5] }, isFavorite: 'boolean', notes: 'string', totalPages: { int: [1] } },
         ['contentId'],
       )
-      return json(await tracking.create(dto as Parameters<typeof tracking.create>[0]), 201)
+      const { estaba } = (await env.DB.prepare('SELECT COUNT(*) AS estaba FROM user_contents WHERE content_id = ?').bind(dto.contentId).first<{ estaba: number }>())!
+      const row = await tracking.create(dto as Parameters<typeof tracking.create>[0])
+      // Agregar algo ya terminado puede ser de hace años: no se anota solo, la app pregunta si fue hoy.
+      return json({ ...row, ...(!estaba && row.status === 'terminado' ? { vital: 'preguntar' } : {}) }, 201)
     }
   }
   if ((m = path.match(/^\/tracking\/([^/]+)$/))) {
@@ -89,22 +113,48 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
         totalPages: { int: [1] },
         notes: 'string',
       })
-      return json(await tracking.update(m[1], dto))
+      const antes = await tracking.findOne(m[1])
+      const row = await tracking.update(m[1], dto)
+      const fecha = await marcarCambio(env.DB, antes, row, dto)
+      if (!fecha) return json(row)
+      await despues(sincronizarDia(env, row.contentId, fecha))
+      return json({ ...row, vital: 'anotado' })
     }
     if (method === 'DELETE') return json(await tracking.remove(m[1]))
+  }
+
+  // Vital: "sí fue hoy" al agregar algo terminado, o deshacer lo que se anotó hoy.
+  if ((m = path.match(/^\/vital\/([^/]+)$/)) && (method === 'POST' || method === 'DELETE')) {
+    const fecha = hoyEn()
+    if (!isUuid(m[1])) throw badRequest('Validation failed (uuid is expected)')
+    const content = await env.DB.prepare('SELECT 1 AS x FROM contents WHERE id = ?').bind(m[1]).first()
+    if (!content) throw new HttpError(404, 'Contenido no encontrado', 'NotFoundException')
+    await marcar(env.DB, m[1], fecha, method === 'POST' ? { terminado: true } : { desde: null, hasta: null, terminado: false })
+    await sincronizarDia(env, m[1], fecha)
+    return json({ success: true })
+  }
+
+  // Libros de Vellum que Veya no supo cuáles son.
+  if (path === '/enlaces') {
+    if (method === 'GET') return json(await porElegir(env.DB))
+    if (method === 'POST') {
+      const dto = validate(await readBody(req), { app: 'string', ref: 'string', contentId: 'uuid', accion: { oneOf: ['nuevo', 'ignorar', 'soltar'] } }, ['app', 'ref'])
+      if (!dto.contentId === !dto.accion) throw badRequest('Manda contentId o accion')
+      return json(await elegir(env, dto.app as string, dto.ref as string, (dto.contentId ? { contentId: dto.contentId } : { accion: dto.accion }) as Eleccion))
+    }
   }
 
   throw new HttpError(404, `Cannot ${method} ${path}`, 'NotFoundException')
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx?: Contexto): Promise<Response> {
     const url = new URL(req.url)
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
     const path = url.pathname.slice(4)
     try {
       if (!(await isAuthorized(req, env.SYNC_TOKEN))) throw new HttpError(401, 'Llave incorrecta', 'UnauthorizedException')
-      return await route(req, env, url, path)
+      return await route(req, env, url, path, ctx)
     } catch (e) {
       // Misma forma de error que el filtro global de Nest.
       const known = e instanceof HttpError

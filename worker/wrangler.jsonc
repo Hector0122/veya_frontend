@@ -11,6 +11,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // Buzón de Vital: lo que lees y ves aparece en tu día. Service binding, sin llaves nuevas.
+  // vital-cloud tiene que tener ya `actualizar` en su clase `Buzon` (si no, los avisos esperan).
+  "services": [{ "binding": "VITAL", "service": "vital-cloud", "entrypoint": "Buzon" }],
   "d1_databases": [
     // D1 "veya" de Héctor (creada con `wrangler d1 create veya`). En local (`wrangler dev`) se usa una copia local.
     { "binding": "DB", "database_name": "veya", "database_id": "efc66d7a-f39e-4a3f-9084-0ac2c4ce08c2", "migrations_dir": "migrations" }

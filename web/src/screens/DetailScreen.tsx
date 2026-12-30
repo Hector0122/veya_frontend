@@ -2,6 +2,7 @@ import { mdiArrowLeft, mdiHeart, mdiHeartOutline, mdiImageOffOutline, mdiMinus, 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { StarRating } from '../components/StarRating'
 import { useMyBooks } from '../hooks/queries/useBooks'
+import { useElegir } from '../hooks/queries/useEnlaces'
 import { useContentDetail } from '../hooks/queries/useContentDetail'
 import { useMyList } from '../hooks/queries/useMyList'
 import { useTrackingMutations } from '../hooks/queries/useTrackingMutations'
@@ -19,6 +20,7 @@ export function DetailScreen({ contentId }: { contentId: string }) {
   const myBooks = useMyBooks()
   const { addToList, updateTracking, removeFromList } = useTrackingMutations()
   const { isFavorite, toggleFavorite } = useFavorite()
+  const elegir = useElegir()
 
   const isBook = content?.type === 'book'
   const trackingEntry = useMemo(
@@ -147,6 +149,19 @@ export function DetailScreen({ contentId }: { contentId: string }) {
                   entry={trackingEntry}
                   onSave={(input) => updateTracking.mutate({ id: trackingEntry.id, input })}
                 />
+              </>
+            ) : null}
+
+            {trackingEntry?.lectura ? (
+              <>
+                <hr />
+                <span className="etiqueta">En Vellum</span>
+                <p className="lectura">
+                  {[trackingEntry.lectura.capitulo, `${Math.round(trackingEntry.lectura.fraccion * 100)}%`].filter(Boolean).join(' · ')}
+                </p>
+                <button type="button" className="enlace" disabled={elegir.isPending} onClick={() => elegir.mutate({ libro: trackingEntry.lectura!, eleccion: { accion: 'soltar' } })}>
+                  «{trackingEntry.lectura.titulo}» no es este libro
+                </button>
               </>
             ) : null}
 
