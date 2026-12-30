@@ -37,7 +37,7 @@ Todo va por service bindings entre Workers de la misma cuenta, sin internet ni l
 - **Vital** tiene un registro por título y día (`ref` = contenido + fecha). Los minutos de Vellum, la página
   o el episodio que guardas aquí y "terminado" van al mismo, así que nada cuenta dos veces. Si lo editas
   o lo borras en Vital, Veya ya no lo toca. Si Vital no contesta, espera en `vital_dias` y se reintenta.
-- Agregar algo ya terminado no se anota solo (puede ser de hace años): la app pregunta si fue hoy.
+- Agregar algo ya terminado también se anota hoy. Si es de hace años, el aviso trae "No fue hoy" para quitarlo.
 - Para sumar otra app (Vibes), agrégala en `APPS` de `src/lecturas.ts`: las tablas ya llevan `app`.
 
 Orden para desplegar: `vital-cloud`, luego `veya` (con su migración `0002`), luego `vellum` (con su `0003`).
