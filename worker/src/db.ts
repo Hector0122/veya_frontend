@@ -33,6 +33,16 @@ export interface UserContent {
   finishedAt: string | null
   notes: string | null
   content: Content
+  /** Libros ligados a otra app (Vellum): dónde vas ahí. */
+  lectura?: Lectura
+}
+
+export interface Lectura {
+  app: string
+  ref: string
+  titulo: string
+  fraccion: number
+  capitulo: string
 }
 
 export interface BookSuggestion {

@@ -1,3 +1,5 @@
+import type { BuzonVital } from './vital'
+
 export interface Env {
   DB: D1Database
   /** La PWA ya compilada (../web/dist). */
@@ -9,4 +11,6 @@ export interface Env {
   GEMINI_API_KEY?: string
   GROQ_MODEL?: string
   GEMINI_MODEL?: string
+  /** Buzón de Vital (service binding a vital-cloud, entrypoint "Buzon"). Sin él, los avisos esperan. */
+  VITAL?: BuzonVital
 }

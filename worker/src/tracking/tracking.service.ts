@@ -1,5 +1,5 @@
 import { ContentStatus, ContentType } from '../common/constants/content.constants'
-import { CONTENT_SELECT, findContent, nowIso, toUserContent, type UserContent } from '../db'
+import { CONTENT_SELECT, findContent, nowIso, toUserContent, type Lectura, type UserContent } from '../db'
 import { badRequest, notFound } from '../http'
 
 export interface TrackingFilters {
@@ -35,7 +35,20 @@ export function trackingService(db: D1Database) {
   async function findOne(id: string): Promise<UserContent> {
     const row = await db.prepare(`${SELECT} WHERE uc.id = ?`).bind(id).first<Record<string, unknown>>()
     if (!row) throw notFound('Registro no encontrado')
-    return toUserContent(row)
+    return (await conLectura([toUserContent(row)]))[0]
+  }
+
+  /** Agrega a los libros ligados dónde vas en la otra app (la lectura más nueva). */
+  async function conLectura(rows: UserContent[]): Promise<UserContent[]> {
+    if (!rows.some((r) => r.content.type === ContentType.BOOK)) return rows
+    const { results } = await db
+      .prepare(
+        `SELECT e.content_id, e.app, e.ref, e.titulo, a.fraccion, a.capitulo FROM enlaces e JOIN avances a ON a.app = e.app AND a.ref = e.ref
+         WHERE e.estado = 'ligado' ORDER BY a.leido`,
+      )
+      .all<Lectura & { content_id: string }>()
+    const ultima = new Map(results.map(({ content_id, ...l }) => [content_id, l]))
+    return rows.map((r) => (ultima.has(r.contentId) ? { ...r, lectura: ultima.get(r.contentId) } : r))
   }
 
   return {
@@ -53,7 +66,7 @@ export function trackingService(db: D1Database) {
         )
         .bind(filters.status ?? null, filters.favorite === undefined ? null : Number(filters.favorite === 'true'), filters.type ?? null)
         .all<Record<string, unknown>>()
-      return results.map(toUserContent)
+      return conLectura(results.map(toUserContent))
     },
 
     async create(dto: { contentId: string; status?: string; rating?: number | null; isFavorite?: boolean | null; notes?: string | null; totalPages?: number | null }) {
