@@ -97,8 +97,12 @@ async function route(req: Request, env: Env, url: URL, path: string, ctx?: Conte
       )
       const { estaba } = (await env.DB.prepare('SELECT COUNT(*) AS estaba FROM user_contents WHERE content_id = ?').bind(dto.contentId).first<{ estaba: number }>())!
       const row = await tracking.create(dto as Parameters<typeof tracking.create>[0])
-      // Agregar algo ya terminado puede ser de hace años: no se anota solo, la app pregunta si fue hoy.
-      return json({ ...row, ...(!estaba && row.status === 'terminado' ? { vital: 'preguntar' } : {}) }, 201)
+      if (estaba || row.status !== 'terminado') return json(row, 201)
+      // Agregar algo ya terminado también se anota hoy; si es de hace años, la app ofrece "No fue hoy".
+      const fecha = hoyEn()
+      await marcar(env.DB, row.contentId, fecha, { terminado: true })
+      await despues(sincronizarDia(env, row.contentId, fecha))
+      return json({ ...row, vital: 'anotado' }, 201)
     }
   }
   if ((m = path.match(/^\/tracking\/([^/]+)$/))) {
@@ -123,13 +127,13 @@ async function route(req: Request, env: Env, url: URL, path: string, ctx?: Conte
     if (method === 'DELETE') return json(await tracking.remove(m[1]))
   }
 
-  // Vital: "sí fue hoy" al agregar algo terminado, o deshacer lo que se anotó hoy.
-  if ((m = path.match(/^\/vital\/([^/]+)$/)) && (method === 'POST' || method === 'DELETE')) {
+  // Vital: "No fue hoy", quitar lo que se anotó hoy.
+  if (method === 'DELETE' && (m = path.match(/^\/vital\/([^/]+)$/))) {
     const fecha = hoyEn()
     if (!isUuid(m[1])) throw badRequest('Validation failed (uuid is expected)')
     const content = await env.DB.prepare('SELECT 1 AS x FROM contents WHERE id = ?').bind(m[1]).first()
     if (!content) throw new HttpError(404, 'Contenido no encontrado', 'NotFoundException')
-    await marcar(env.DB, m[1], fecha, method === 'POST' ? { terminado: true } : { desde: null, hasta: null, terminado: false })
+    await marcar(env.DB, m[1], fecha, { desde: null, hasta: null, terminado: false })
     await sincronizarDia(env, m[1], fecha)
     return json({ success: true })
   }

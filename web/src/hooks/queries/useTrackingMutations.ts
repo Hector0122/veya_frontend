@@ -4,26 +4,16 @@ import { enlacesService } from '../../services/enlaces.service';
 import { trackingService } from '../../services/tracking.service';
 import type { CreateTrackingInput, UpdateTrackingInput, UserContent } from '../../types/tracking';
 
-const enVital = (tarea: Promise<void>, text1: string) =>
-  tarea.then(
-    () => Toast.show({ type: 'success', text1 }),
+const quitarDeHoy = (contentId: string) =>
+  enlacesService.quitarDeHoy(contentId).then(
+    () => Toast.show({ type: 'success', text1: 'Quitado de tu día en Vital' }),
     () => Toast.show({ type: 'error', text1: 'No se pudo cambiar en Vital' }),
   );
 
 /** Lo que hiciste hoy va a Vital; aquí se avisa y se puede corregir de un toque. */
 function avisarVital({ vital, contentId }: UserContent) {
-  if (vital === 'anotado') {
-    Toast.show({
-      text1: 'Anotado en tu día en Vital',
-      accion: { label: 'No fue hoy', onClick: () => enVital(enlacesService.quitarDeHoy(contentId), 'Quitado de tu día en Vital') },
-    });
-  }
-  if (vital === 'preguntar') {
-    Toast.show({
-      text1: 'Guardado en tu lista',
-      accion: { label: 'Fue hoy, anótalo en Vital', onClick: () => enVital(enlacesService.anotarHoy(contentId), 'Anotado en tu día en Vital') },
-    });
-  }
+  if (vital !== 'anotado') return;
+  Toast.show({ text1: 'Anotado en tu día en Vital', accion: { label: 'No fue hoy', onClick: () => quitarDeHoy(contentId) } });
 }
 
 /** Agregar/actualizar/quitar contenido de "Mi lista", con invalidación de queries. */
