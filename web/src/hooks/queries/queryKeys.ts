@@ -12,5 +12,6 @@ export const queryKeys = {
   books: () => ['myList', 'books'] as const,
   bookRecommendations: () => ['recommendations', 'books'] as const,
   bookSearch: (query: string) => ['bookSearch', query] as const,
+  enlaces: () => ['enlaces'] as const,
   me: () => ['me'] as const,
 };

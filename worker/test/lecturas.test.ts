@@ -153,6 +153,16 @@ describe('leer en Vellum', () => {
     expect(v.lista()).toEqual([])
   })
 
+  it('dos avisos iguales al mismo tiempo dejan un solo registro que sigue creciendo', async () => {
+    await libro()
+    await Promise.all([vellum.dejar('vellum', [solaris()]), vellum.dejar('vellum', [solaris()])])
+    const mas = solaris({ segundos: 1200, leido: 2000 })
+    await Promise.all([vellum.dejar('vellum', [mas]), vellum.dejar('vellum', [mas])])
+    // la tablet estaba sin internet: misma última lectura, más tiempo
+    await vellum.dejar('vellum', [{ ...mas, segundos: 1800 }])
+    expect(v.lista()).toEqual([expect.objectContaining({ duracionMin: 30 })])
+  })
+
   it('ignora avances raros y rechaza otras apps', async () => {
     await libro()
     await vellum.dejar('vellum', [null, { ...solaris(), fraccion: 3 }, { ...solaris(), fecha: 'hoy' }, { ...solaris(), titulo: '' }])

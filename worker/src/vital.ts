@@ -127,7 +127,15 @@ export async function sincronizarDia(env: Env, contentId: string, fecha: string)
     const actualizar = async (a: AvisoVital, antes: Contenido) => {
       const r = await env.VITAL!.actualizar(a, antes)
       if (r === 'actualizado' || r === 'igual') enviado = contenido(a)
-      else suelto = true // lo editaste o lo borraste allá: se queda como lo dejaste
+      else {
+        // Lo editaste o lo borraste allá: se queda como lo dejaste. Salvo que otro aviso
+        // de Veya se haya adelantado justo ahora: entonces se reintenta desde ese.
+        const otro = (await filaDe(db, contentId, fecha))?.enviado ?? null
+        if (otro && otro !== (fila?.enviado ?? null)) {
+          enviado = JSON.parse(otro)
+          pendiente = true
+        } else suelto = true
+      }
     }
     if (!aviso) {
       await env.VITAL.quitar('veya', `${contentId}-${fecha}`, enviado!)

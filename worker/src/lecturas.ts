@@ -120,10 +120,11 @@ export async function recibirAvances(env: Env, app: string, lista: unknown): Pro
     if (!enlace) {
       const { ligado } = emparejar(a, await misLibros(db))
       enlace = { estado: ligado ? 'ligado' : 'por-elegir', content_id: ligado?.id ?? null }
-      await db.prepare('INSERT INTO enlaces (app, ref, titulo, autor, estado, content_id) VALUES (?, ?, ?, ?, ?, ?)').bind(app, a.ref, a.titulo, a.autor, enlace.estado, enlace.content_id).run()
+      await db.prepare('INSERT INTO enlaces (app, ref, titulo, autor, estado, content_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(app, a.ref, a.titulo, a.autor, enlace.estado, enlace.content_id).run()
     }
-    const previo = await db.prepare('SELECT terminado, leido FROM avances WHERE app = ? AND ref = ? AND fecha = ?').bind(app, a.ref, a.fecha).first<{ terminado: number; leido: number }>()
-    if (previo && previo.leido >= a.leido) continue
+    const previo = await db.prepare('SELECT segundos, terminado, leido FROM avances WHERE app = ? AND ref = ? AND fecha = ?').bind(app, a.ref, a.fecha).first<{ segundos: number; terminado: number; leido: number }>()
+    // Con la misma última lectura puede traer más tiempo: el de otro dispositivo que no tenía internet.
+    if (previo && (previo.leido > a.leido || (previo.leido === a.leido && previo.segundos >= a.segundos))) continue
     const { ultimo } = (await db
       .prepare('SELECT MAX(leido) AS ultimo FROM avances WHERE (app = ?1 AND ref = ?2) OR (app, ref) IN (SELECT app, ref FROM enlaces WHERE content_id = ?3)')
       .bind(app, a.ref, enlace.content_id)
