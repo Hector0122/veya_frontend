@@ -21,9 +21,26 @@ pnpm deploy          # compila ../web y despliega
 | `src/index.ts` | rutas, llave personal y errores con la forma de Nest |
 | `src/db.ts` | filas de D1 ↔ JSON (misma forma que Prisma, sin `userId`) y caché de `contents` |
 | `src/catalog`, `src/tracking`, `src/recommendations` | servicios portados de Nest, SQL directo |
+| `src/lecturas.ts` | lo que lees en Vellum: qué libro es, tu posición y el tiempo por día (entrypoint `Avances`) |
+| `src/vital.ts` | lo que lees y ves aparece en Vital: un registro por título y día (binding `VITAL`) |
 | `src/tmdb`, `src/anilist`, `src/openlibrary`, `src/ai` | clientes con `fetch` (antes axios); nunca lanzan |
 | `migrations/` | esquema D1 (`wrangler d1 migrations apply`) |
 | `scripts/pg-to-d1.ts` | `pg_dump` de Railway → SQL para `wrangler d1 execute --file` |
+
+## Vellum → Veya → Vital
+
+Todo va por service bindings entre Workers de la misma cuenta, sin internet ni llaves nuevas.
+
+- **Vellum** llama `Avances.dejar('vellum', avances)`: por libro y día, el total leído, el capítulo y el
+  porcentaje. Si el título y el autor son los de un libro de tu lista (y solo uno), queda ligado; si no,
+  espera en `GET /api/enlaces` y lo eliges en Inicio o en Mi lista. Al elegirlo recibe todo lo ya leído.
+- **Vital** tiene un registro por título y día (`ref` = contenido + fecha). Los minutos de Vellum, la página
+  o el episodio que guardas aquí y "terminado" van al mismo, así que nada cuenta dos veces. Si lo editas
+  o lo borras en Vital, Veya ya no lo toca. Si Vital no contesta, espera en `vital_dias` y se reintenta.
+- Agregar algo ya terminado no se anota solo (puede ser de hace años): la app pregunta si fue hoy.
+- Para sumar otra app (Vibes), agrégala en `APPS` de `src/lecturas.ts`: las tablas ya llevan `app`.
+
+Orden para desplegar: `vital-cloud`, luego `veya` (con su migración `0002`), luego `vellum` (con su `0003`).
 
 Secretos (`wrangler secret put`): `SYNC_TOKEN`, `TMDB_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`.
 Los pasos para crear la D1, migrar los datos y desplegar están en la descripción del PR que agregó esta carpeta.
