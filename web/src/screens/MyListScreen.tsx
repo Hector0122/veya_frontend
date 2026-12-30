@@ -2,6 +2,7 @@ import { mdiBookOpenPageVariantOutline, mdiChevronLeft, mdiMovieOpenOutline } fr
 import { useMemo, useState } from 'react'
 import { ContentCard } from '../components/ContentCard'
 import { ContentRow } from '../components/ContentRow'
+import { ElegirLibro } from '../components/ElegirLibro'
 import { useMyBooks } from '../hooks/queries/useBooks'
 import { useMyList } from '../hooks/queries/useMyList'
 import { Icon } from '../Icon'
@@ -79,6 +80,8 @@ export function MyListScreen() {
           </button>
         ))}
       </div>
+
+      {kind === 'books' ? <ElegirLibro /> : null}
 
       {query.isLoading && !query.data ? (
         <div className="cargando" aria-label="Cargando" />

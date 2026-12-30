@@ -36,31 +36,37 @@ export function formatAuthors(
     : names.join(', ');
 }
 
-/** Porcentaje leído de un libro (0–100), o null si no se sabe el total. */
+/** Porcentaje leído de un libro (0–100): por páginas o, sin total, el de Vellum. Null si no se sabe. */
 export function readingPercent(row: {
   currentPage: number | null;
   totalPages: number | null;
+  lectura?: { fraccion: number };
 }): number | null {
-  if (!row.totalPages) return null;
+  if (!row.totalPages) return row.lectura ? Math.round(row.lectura.fraccion * 100) : null;
   return Math.min(
     100,
     Math.round(((row.currentPage ?? 0) / row.totalPages) * 100),
   );
 }
 
-/** Dónde va el usuario: "T2 · E5" en series, "Pág. 120 de 300" en libros. */
+/** Dónde va el usuario: "T2 · E5" en series, "Pág. 120 de 300 · Capítulo 4" en libros. */
 export function progressLabel(row: {
   content: { type: string };
   currentSeason: number | null;
   currentEpisode: number | null;
   currentPage: number | null;
   totalPages: number | null;
+  lectura?: { fraccion: number; capitulo: string };
 }): string | null {
   if (row.content.type === 'book') {
-    if (!row.currentPage) return null;
-    return row.totalPages
-      ? `Pág. ${row.currentPage} de ${row.totalPages}`
-      : `Pág. ${row.currentPage}`;
+    const donde = row.currentPage
+      ? row.totalPages
+        ? `Pág. ${row.currentPage} de ${row.totalPages}`
+        : `Pág. ${row.currentPage}`
+      : row.lectura
+        ? `${Math.round(row.lectura.fraccion * 100)}%`
+        : null;
+    return [donde, row.lectura?.capitulo].filter(Boolean).join(' · ') || null;
   }
   if (row.currentSeason || row.currentEpisode) {
     return `T${row.currentSeason ?? 1} · E${row.currentEpisode ?? 0}`;

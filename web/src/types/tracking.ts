@@ -44,6 +44,10 @@ export interface UserContent {
   finishedAt: string | null;
   notes: string | null;
   content: Content;
+  /** Libros ligados a Vellum: dónde vas ahí. */
+  lectura?: { app: string; ref: string; titulo: string; fraccion: number; capitulo: string };
+  /** Solo al guardar: si el cambio se anotó hoy en Vital, o si hay que preguntar. */
+  vital?: 'anotado' | 'preguntar';
 }
 
 export interface CreateTrackingInput {
