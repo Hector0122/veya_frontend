@@ -125,9 +125,9 @@ describe('leer en Vellum', () => {
 
   it('releer un libro terminado no lo saca de leídos', async () => {
     const { contentId } = await libro('Solaris', ['Stanisław Lem'], { status: 'terminado' })
-    await vellum.dejar('vellum', [solaris()])
+    await vellum.dejar('vellum', [solaris({ fecha: '2026-01-15' })]) // otro día que el de agregarlo
     expect(await fila(contentId)).toMatchObject({ status: 'terminado', currentPage: 200 })
-    expect(v.lista()[0].nota).toMatch(/^Leí Solaris/)
+    expect(v.registros.get(`${contentId}-2026-01-15`)?.nota).toMatch(/^Leí Solaris/)
   })
 
   it('si Vital no contesta, espera y llega después una sola vez', async () => {
@@ -268,15 +268,22 @@ describe('lo que marcas en Veya', () => {
     expect(v.lista()).toEqual([])
   })
 
-  it('agregar algo ya terminado pregunta; "fue hoy" lo anota y deshacer lo quita', async () => {
+  it('agregar algo ya terminado se anota solo, y "No fue hoy" lo quita y no vuelve', async () => {
     const p = await track({ title: 'Akira' }, { status: 'terminado' })
-    expect(p.row.vital).toBe('preguntar')
-    expect(v.lista()).toEqual([])
-    await h.call('POST', `/vital/${p.contentId}`)
-    expect(v.lista()[0].nota).toBe('Vi Akira')
+    expect(p.row.vital).toBe('anotado')
+    expect(v.lista()).toEqual([{ actividad: 'Películas', fecha: hoy, nota: 'Vi Akira', duracionMin: undefined }])
     await h.call('DELETE', `/vital/${p.contentId}`)
+    await p.patch({ rating: 5 })
+    await h.call('GET', '/tracking')
     expect(v.lista()).toEqual([])
-    expect((await h.call('POST', `/vital/${crypto.randomUUID()}`)).status).toBe(404)
+    expect((await h.call('DELETE', `/vital/${crypto.randomUUID()}`)).status).toBe(404)
+  })
+
+  it('agregar sin terminar no se anota, y un libro calificado al agregarlo sí', async () => {
+    expect((await track({ title: 'Akira' })).row.vital).toBeUndefined()
+    expect((await track({ type: 'series', title: 'From' }, { status: 'viendo' })).row.vital).toBeUndefined()
+    expect((await track({ type: 'book', title: 'Carrie' }, { rating: 4 })).row.vital).toBe('anotado')
+    expect(v.lista().map((r) => r.nota)).toEqual(['Terminé Carrie'])
   })
 
   it('sin Vital conectado, Veya funciona igual', async () => {

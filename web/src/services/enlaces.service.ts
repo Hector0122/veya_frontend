@@ -17,7 +17,6 @@ export const enlacesService = {
   porElegir: () => api.get<PorElegir[]>('/enlaces').then((r) => r.data),
   elegir: (libro: { app: string; ref: string }, eleccion: Eleccion) =>
     api.post<{ contentId: string | null }>('/enlaces', { app: libro.app, ref: libro.ref, ...eleccion }).then((r) => r.data),
-  /** Vital: anotar que terminaste esto hoy, o quitar lo que se anotó hoy. */
-  anotarHoy: (contentId: string) => api.post(`/vital/${contentId}`).then(() => undefined),
+  /** Vital: quitar lo que se anotó hoy. */
   quitarDeHoy: (contentId: string) => api.delete(`/vital/${contentId}`).then(() => undefined),
 }
