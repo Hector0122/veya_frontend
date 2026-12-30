@@ -24,7 +24,7 @@ export function ElegirLibro() {
 function Libro({ libro }: { libro: PorElegir }) {
   const elegir = useElegir()
   const [buscando, setBuscando] = useState(libro.candidatos.length === 0)
-  const [texto, setTexto] = useState(libro.titulo)
+  const [texto, setTexto] = useState(libro.titulo.replace(/\s*\([^)]*\)/g, '')) // sin "(Trad. …)"
   const buscado = useDebouncedValue(texto)
   const busqueda = useBookSearch(buscando ? buscado : '')
   const mandar = (eleccion: Eleccion) => elegir.mutate({ libro, eleccion })
