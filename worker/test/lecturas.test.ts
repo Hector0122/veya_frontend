@@ -171,6 +171,58 @@ describe('leer en Vellum', () => {
   })
 })
 
+describe('escuchar en Vibes', () => {
+  const oido = (extra: Partial<Avance> = {}) => solaris({ ref: 'libro-1', capitulo: '', fraccion: 0.25, segundos: 1800, leido: 5000, ...extra })
+
+  it('el audiolibro avanza el libro y queda en Vital como escuchado', async () => {
+    const { contentId } = await libro()
+    expect(await vellum.dejar('vibes', [oido()])).toEqual({ porElegir: [] })
+    expect(await fila(contentId)).toMatchObject({ status: 'viendo', currentPage: 50, lectura: { app: 'vibes', fraccion: 0.25 } })
+    expect(v.lista()).toEqual([{ actividad: 'Libros', fecha: DIA, duracionMin: 30, nota: 'Escuché Solaris, voy en 25%' }])
+  })
+
+  it('el mismo libro leído y escuchado es un solo registro, y no te regresa de página', async () => {
+    const { contentId } = await libro()
+    await vellum.dejar('vellum', [solaris({ fraccion: 0.5 })])
+    await vellum.dejar('vibes', [oido({ fraccion: 0.02 })])
+    expect(v.lista()).toEqual([expect.objectContaining({ duracionMin: 40, nota: 'Leí y escuché Solaris, voy en 2%' })])
+    expect(await fila(contentId)).toMatchObject({ currentPage: 100 })
+    await vellum.dejar('vibes', [oido({ fraccion: 0.6, segundos: 2400, leido: 9000 })])
+    expect(await fila(contentId)).toMatchObject({ currentPage: 120 })
+    await vellum.dejar('vibes', [oido({ fraccion: 1, terminado: true, segundos: 3000, leido: 9500 })])
+    expect(v.lista()).toEqual([expect.objectContaining({ duracionMin: 60, nota: 'Terminé Solaris' })])
+    expect(await fila(contentId)).toMatchObject({ status: 'terminado' })
+  })
+
+  it('sin autor pregunta; lo que ya elegiste en Vellum no se vuelve a preguntar', async () => {
+    const { contentId } = await libro('Project Hail Mary', ['Andy Weir'])
+    const hail = { titulo: 'Proyecto Hail Mary', autor: 'Andy Weir' }
+    await vellum.dejar('vellum', [solaris(hail)])
+    await h.call('POST', '/enlaces', { app: 'vellum', ref: 'abc123', contentId })
+    expect(await vellum.dejar('vibes', [oido(hail)])).toEqual({ porElegir: [] })
+    expect(await vellum.dejar('vibes', [oido({ ref: 'libro-2', titulo: 'Otro libro', autor: '' })])).toEqual({ porElegir: ['Otro libro'] })
+    expect((await h.call('GET', '/enlaces')).body).toEqual([expect.objectContaining({ app: 'vibes', titulo: 'Otro libro', minutos: 30 })])
+    const { body } = await h.call('POST', '/enlaces', { app: 'vibes', ref: 'libro-2', accion: 'nuevo' })
+    expect(await fila(body.contentId)).toMatchObject({ content: { source: 'vibes', title: 'Otro libro' }, lectura: { fraccion: 0.25 } })
+  })
+})
+
+describe('podcasts de Vibes', () => {
+  const caso = (extra: Partial<Avance> = {}) => solaris({ tipo: 'podcast', ref: 'podcast-123456', titulo: 'Un programa', autor: 'Su autor', capitulo: 'Episodio 2', segundos: 1500, ...extra })
+
+  it('un registro por programa y día, sin preguntar y sin entrar a tu lista', async () => {
+    expect(await vellum.dejar('vibes', [caso()])).toEqual({ porElegir: [] })
+    expect(v.lista()).toEqual([{ actividad: 'Podcast', fecha: DIA, duracionMin: 25, nota: 'Escuché Un programa, «Episodio 2»' }])
+    await vellum.dejar('vibes', [caso({ segundos: 3000, capitulo: 'Episodio 3', leido: 2000 })])
+    await vellum.dejar('vibes', [caso({ segundos: 3000, capitulo: 'Episodio 3', leido: 2000 })])
+    await vellum.dejar('vibes', [caso({ ref: 'podcast-2', titulo: 'Otro programa', segundos: 600, capitulo: '' })])
+    expect(v.lista().map((r) => [r.duracionMin, r.nota])).toEqual([[50, 'Escuché Un programa, «Episodio 3»'], [10, 'Escuché Otro programa']])
+    expect((await h.call('GET', '/tracking')).body).toEqual([])
+    expect((await h.call('GET', '/tracking?type=book')).body).toEqual([])
+    expect((await h.call('GET', '/enlaces')).body).toEqual([])
+  })
+})
+
 describe('elegir qué libro es', () => {
   it('lo que no es seguro espera; al elegirlo recibe todo lo leído', async () => {
     const { contentId } = await libro('Un mundo feliz', [])
@@ -307,5 +359,6 @@ it('notaDe: temporada nueva, rango de páginas y terminar una serie', () => {
   expect(notaDe(serie, { ...base, terminado: true, desde: [3, 9], hasta: [3, 10] })).toBe('Terminé From, T3 E10')
   expect(notaDe(lib, { ...base, desde: [0, 120], hasta: [0, 150] })).toBe('Leí Solaris, de la página 120 a la 150')
   expect(notaDe(lib, { ...base, minutos: 3, fraccion: 0.184 })).toBe('Leí Solaris, voy en 18%')
+  expect(notaDe(lib, { ...base, minutos: 3, apps: ['vibes'], desde: [0, 1], hasta: [0, 9] })).toBe('Leí y escuché Solaris')
   expect(notaDe(lib, base)).toBeNull()
 })

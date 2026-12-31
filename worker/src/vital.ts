@@ -2,7 +2,7 @@
 // Vital (vital_frontend, cloud-worker/src/buzon.ts): no pasa por internet ni necesita llaves.
 //
 // Hay UN registro por título y día (ref = contenido + fecha), venga de donde venga: los minutos
-// que midió Vellum, la página o el episodio que guardaste aquí y "terminado" van al mismo. Por
+// que midieron Vellum y Vibes, la página o el episodio que guardaste aquí y "terminado" van al mismo. Por
 // eso nada se cuenta dos veces. Si Vital no contesta, el día queda pendiente y se reintenta.
 import { ContentStatus, ContentType } from './common/constants/content.constants'
 import { findContent, type UserContent } from './db'
@@ -42,6 +42,8 @@ interface Dia {
   minutos: number
   capitulo: string
   fraccion: number | null
+  /** De dónde salieron los minutos: Vibes es audiolibro; lo demás, leído. */
+  apps?: string[]
 }
 
 const avanzo = (d: Dia) => !!d.hasta && d.hasta[1] > 0 && (!d.desde || d.hasta[0] > d.desde[0] || (d.hasta[0] === d.desde[0] && d.hasta[1] > d.desde[1]))
@@ -52,11 +54,18 @@ export function notaDe(content: { type: string; title: string }, d: Dia): string
   if (content.type === ContentType.BOOK) {
     if (d.terminado) return `Terminé ${t}`
     if (d.minutos >= 1) {
+      const oido = d.apps?.includes('vibes')
+      const leido = !oido || d.apps!.some((a) => a !== 'vibes') || avanzo(d)
+      const verbo = !oido ? 'Leí' : leido ? 'Leí y escuché' : 'Escuché'
       const donde = [d.capitulo && `«${d.capitulo.slice(0, 80)}»`, d.fraccion !== null && `${Math.round(d.fraccion * 100)}%`].filter(Boolean)
-      return donde.length ? `Leí ${t}, voy en ${donde.join(', ')}` : `Leí ${t}`
+      return donde.length ? `${verbo} ${t}, voy en ${donde.join(', ')}` : `${verbo} ${t}`
     }
     if (!avanzo(d)) return null
     return d.desde?.[1] ? `Leí ${t}, de la página ${d.desde[1]} a la ${d.hasta![1]}` : `Leí ${t}, voy en la página ${d.hasta![1]}`
+  }
+  if (content.type === ContentType.PODCAST) {
+    if (d.minutos < 1) return null
+    return d.capitulo ? `Escuché ${t}, «${d.capitulo.slice(0, 80)}»` : `Escuché ${t}`
   }
   if (avanzo(d)) {
     const [temp, ep] = d.hasta!
@@ -70,6 +79,9 @@ export function notaDe(content: { type: string; title: string }, d: Dia): string
   return content.type === ContentType.MOVIE ? `Vi ${t}` : `Terminé de ver ${t}`
 }
 
+/** Cómo se llama en Vital; lo demás es de "Películas / series". */
+const ACTIVIDADES: Record<string, string> = { [ContentType.BOOK]: 'Libros', [ContentType.PODCAST]: 'Podcast' }
+
 type FilaDia = { desde: string | null; hasta: string | null; terminado: number; enviado: string | null; suelto: number }
 const filaDe = (db: D1Database, contentId: string, fecha: string) =>
   db.prepare('SELECT desde, hasta, terminado, enviado, suelto FROM vital_dias WHERE content_id = ? AND fecha = ?').bind(contentId, fecha).first<FilaDia>()
@@ -80,11 +92,11 @@ async function avisoDe(db: D1Database, contentId: string, fecha: string, fila: F
   if (!content) return null
   const { results } = await db
     .prepare(
-      `SELECT a.segundos, a.fraccion, a.capitulo FROM avances a JOIN enlaces e ON e.app = a.app AND e.ref = a.ref
+      `SELECT a.app, a.segundos, a.fraccion, a.capitulo FROM avances a JOIN enlaces e ON e.app = a.app AND e.ref = a.ref
        WHERE e.estado = 'ligado' AND e.content_id = ? AND a.fecha = ? ORDER BY a.leido DESC`,
     )
     .bind(contentId, fecha)
-    .all<{ segundos: number; fraccion: number; capitulo: string }>()
+    .all<{ app: string; segundos: number; fraccion: number; capitulo: string }>()
   const minutos = Math.min(1440, Math.round(results.reduce((s, r) => s + r.segundos, 0) / 60))
   const nota = notaDe(content, {
     desde: fila?.desde ? JSON.parse(fila.desde) : null,
@@ -93,12 +105,13 @@ async function avisoDe(db: D1Database, contentId: string, fecha: string, fila: F
     minutos,
     capitulo: results[0]?.capitulo ?? '',
     fraccion: results[0]?.fraccion ?? null,
+    apps: results.filter((r) => r.segundos >= 30).map((r) => r.app),
   })
   if (!nota) return null
   return {
     app: 'veya',
     ref: `${contentId}-${fecha}`,
-    actividad: content.type === ContentType.BOOK ? 'Libros' : 'Películas',
+    actividad: ACTIVIDADES[content.type] ?? 'Películas',
     fecha,
     titulo: content.title,
     nota,

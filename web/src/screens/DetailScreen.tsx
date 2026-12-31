@@ -155,7 +155,7 @@ export function DetailScreen({ contentId }: { contentId: string }) {
             {trackingEntry?.lectura ? (
               <>
                 <hr />
-                <span className="etiqueta">En Vellum</span>
+                <span className="etiqueta">{trackingEntry.lectura.app === 'vibes' ? 'En Vibes' : 'En Vellum'}</span>
                 <p className="lectura">
                   {[trackingEntry.lectura.capitulo, `${Math.round(trackingEntry.lectura.fraccion * 100)}%`].filter(Boolean).join(' · ')}
                 </p>
