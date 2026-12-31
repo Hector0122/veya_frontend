@@ -54,6 +54,31 @@ const TRENDING_QUERY = `
   }
 `
 
+// Manga: una ficha por serie (no por tomo) y con quién la hizo. Sin novelas, que AniList mete en el mismo tipo.
+const MANGA_FIELDS = `
+  ${MEDIA_FIELDS}
+  volumes
+  staff(perPage: 6) { edges { role node { name { full } } } }
+`
+
+const SEARCH_MANGA_QUERY = `
+  query ($search: String, $perPage: Int) {
+    Page(page: 1, perPage: $perPage) {
+      media(search: $search, type: MANGA, format_not_in: [NOVEL], sort: SEARCH_MATCH) {
+        ${MANGA_FIELDS}
+      }
+    }
+  }
+`
+
+const MANGA_BY_ID_QUERY = `
+  query ($id: Int) {
+    Media(id: $id, type: MANGA) {
+      ${MANGA_FIELDS}
+    }
+  }
+`
+
 const query = <T>(q: string, variables: Record<string, unknown>) =>
   fetchJson<T>('AniList query', BASE_URL, {
     method: 'POST',
@@ -67,6 +92,10 @@ export const anilist = {
     (await query<AniListPageResponse>(SEARCH_QUERY, { search, perPage }))?.data?.Page?.media ?? [],
   getById: async (id: number): Promise<AniListMedia | null> =>
     (await query<AniListMediaResponse>(BY_ID_QUERY, { id }))?.data?.Media ?? null,
+  searchManga: async (search: string, perPage = 8): Promise<AniListMedia[]> =>
+    (await query<AniListPageResponse>(SEARCH_MANGA_QUERY, { search, perPage }))?.data?.Page?.media ?? [],
+  getMangaById: async (id: number): Promise<AniListMedia | null> =>
+    (await query<AniListMediaResponse>(MANGA_BY_ID_QUERY, { id }))?.data?.Media ?? null,
   getTrending: async (perPage = 20): Promise<AniListMedia[]> =>
     (await query<AniListPageResponse>(TRENDING_QUERY, { perPage }))?.data?.Page?.media ?? [],
   discoverByGenre: async (genre: string, perPage = 20, page = 1): Promise<AniListMedia[]> =>

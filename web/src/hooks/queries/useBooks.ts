@@ -5,13 +5,13 @@ import { trackingService } from '../../services/tracking.service';
 import type { BookSuggestion } from '../../types/books';
 import { queryKeys } from './queryKeys';
 
-/** Búsqueda de libros (Open Library). Se activa solo con texto real. */
-export function useBookSearch(query: string) {
+/** Búsqueda de libros (Open Library) o de mangas (AniList). Se activa solo con texto real. */
+export function useBookSearch(query: string, manga = false) {
   const trimmed = query.trim();
 
   return useQuery({
-    queryKey: queryKeys.bookSearch(trimmed),
-    queryFn: () => catalogService.searchBooks(trimmed),
+    queryKey: queryKeys.bookSearch(trimmed, manga),
+    queryFn: () => catalogService.searchBooks(trimmed, manga),
     enabled: trimmed.length > 0,
   });
 }
