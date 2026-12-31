@@ -44,7 +44,7 @@ export interface UserContent {
   finishedAt: string | null;
   notes: string | null;
   content: Content;
-  /** Libros ligados a Vellum: dónde vas ahí. */
+  /** Libros ligados a Vellum o Vibes: dónde vas ahí. */
   lectura?: { app: string; ref: string; titulo: string; fraccion: number; capitulo: string };
   /** Solo al guardar: el cambio se anotó hoy en Vital. */
   vital?: 'anotado';

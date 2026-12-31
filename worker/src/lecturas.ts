@@ -1,8 +1,8 @@
-// Lo que lees en otras apps llega aquí por service binding (entrypoint "Avances"): Vellum manda,
-// por libro y día, cuánto llevas leído, en qué capítulo y en qué porcentaje vas. Veya lo pone en
-// el libro que corresponde de tu lista y lo deja en Vital (src/vital.ts).
-//
-// `app` deja lugar para Vibes (podcasts y audiolibros), que mandará lo mismo con otro nombre.
+// Lo que lees y escuchas en otras apps llega aquí por service binding (entrypoint "Avances"):
+// Vellum (libros) y Vibes (audiolibros) mandan, por libro y día, cuánto llevas, en qué capítulo
+// y en qué porcentaje vas. Veya lo pone en el libro que corresponde de tu lista y lo deja en
+// Vital (src/vital.ts). El mismo libro leído y escuchado es uno solo: los minutos se suman.
+// Los podcasts de Vibes solo pasan a Vital: no entran a tu lista.
 import { ContentStatus, ContentType } from './common/constants/content.constants'
 import { findContent, nowIso, type Content } from './db'
 import type { Env } from './env'
@@ -11,6 +11,7 @@ import { trackingService } from './tracking/tracking.service'
 import { marcar, reintentarDias, sincronizarDia } from './vital'
 
 export interface Avance {
+  tipo?: 'book' | 'podcast' // sin tipo, libro (lo que manda Vellum)
   ref: string // id del libro en esa app
   titulo: string
   autor: string
@@ -22,7 +23,7 @@ export interface Avance {
   leido: number // ms de la última lectura
 }
 
-const APPS = new Set(['vellum'])
+const APPS = new Set(['vellum', 'vibes'])
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
 
 export function validarAvance(x: any): Avance | null {
@@ -31,6 +32,7 @@ export function validarAvance(x: any): Avance | null {
   if (typeof x.fecha !== 'string' || !FECHA.test(x.fecha)) return null
   if (!(Number.isFinite(x.segundos) && x.segundos >= 0) || !(x.fraccion >= 0 && x.fraccion <= 1) || !Number.isFinite(x.leido)) return null
   return {
+    tipo: x.tipo === 'podcast' ? 'podcast' : 'book',
     ref: x.ref,
     titulo: x.titulo.trim().slice(0, 300),
     autor: x.autor.trim().slice(0, 300),
@@ -83,6 +85,18 @@ export function emparejar(libro: { titulo: string; autor: string }, lista: Conte
   }
 }
 
+/** El libro que ya ligaste con ese mismo título y autor en otra app (o null): no se pregunta dos veces. */
+async function ligadoEnOtraApp(db: D1Database, app: string, libro: { titulo: string; autor: string }): Promise<string | null> {
+  const { results } = await db
+    .prepare(`SELECT e.titulo, e.autor, e.content_id FROM enlaces e JOIN contents c ON c.id = e.content_id WHERE e.app <> ? AND e.estado = 'ligado' AND c.type = ?`)
+    .bind(app, ContentType.BOOK)
+    .all<{ titulo: string; autor: string; content_id: string }>()
+  const autor = palabras(libro.autor)
+  const iguales = results.filter((e) => normalizar(e.titulo) === normalizar(libro.titulo) && palabras(e.autor).some((p) => autor.includes(p)))
+  const ids = new Set(iguales.map((e) => e.content_id))
+  return ids.size === 1 ? [...ids][0] : null
+}
+
 async function misLibros(db: D1Database): Promise<Content[]> {
   return (await trackingService(db).list({ type: ContentType.BOOK })).map((r) => r.content)
 }
@@ -91,8 +105,11 @@ async function misLibros(db: D1Database): Promise<Content[]> {
 
 type FilaAvance = { fecha: string; segundos: number; fraccion: number; capitulo: string; terminado: number; leido: number }
 
-/** Pone en tu lista la posición y el estado que dice esa lectura. */
-async function ponerEnLista(db: D1Database, contentId: string, a: { fraccion: number; terminado: boolean }): Promise<{ termino: boolean }> {
+/**
+ * Pone en tu lista la posición y el estado que dice esa lectura. Si ya ibas más adelante en otra
+ * app (lo lees en Vellum y empiezas el audiolibro), la página se queda donde ibas.
+ */
+async function ponerEnLista(db: D1Database, app: string, contentId: string, a: { fraccion: number; terminado: boolean }): Promise<{ termino: boolean }> {
   const tracking = trackingService(db)
   const fila = await db.prepare('SELECT id FROM user_contents WHERE content_id = ?').bind(contentId).first<{ id: string }>()
   const row = fila ? await tracking.findOne(fila.id) : await tracking.create({ contentId, status: ContentStatus.VIENDO })
@@ -102,11 +119,33 @@ async function ponerEnLista(db: D1Database, contentId: string, a: { fraccion: nu
     await tracking.update(row.id, { status: ContentStatus.TERMINADO })
     return { termino: true }
   }
+  const { otra } = (await db
+    .prepare(`SELECT MAX(a.fraccion) AS otra FROM avances a JOIN enlaces e ON e.app = a.app AND e.ref = a.ref WHERE e.estado = 'ligado' AND e.content_id = ? AND a.app <> ?`)
+    .bind(contentId, app)
+    .first<{ otra: number | null }>())!
   await tracking.update(row.id, {
     ...(row.status !== ContentStatus.VIENDO ? { status: ContentStatus.VIENDO } : {}),
-    ...(row.totalPages ? { currentPage: Math.max(1, Math.round(a.fraccion * row.totalPages)) } : {}),
+    ...(row.totalPages && a.fraccion >= (otra ?? 0) ? { currentPage: Math.max(1, Math.round(a.fraccion * row.totalPages)) } : {}),
   })
   return { termino: false }
+}
+
+const guardarEnlace = (db: D1Database, app: string, a: Avance, e: { estado: string; content_id: string | null }) =>
+  db
+    .prepare('INSERT INTO enlaces (app, ref, titulo, autor, estado, content_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
+    .bind(app, a.ref, a.titulo, a.autor, e.estado, e.content_id)
+    .run()
+
+/** Un título que no está en ningún catálogo: se guarda con lo que dice la otra app. */
+async function crearContenido(db: D1Database, app: string, ref: string, tipo: ContentType, x: { titulo: string; autor: string }): Promise<string> {
+  const r = await db
+    .prepare(
+      `INSERT INTO contents (id, source, external_id, type, title, metadata, cached_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (source, type, external_id) DO UPDATE SET cached_at = excluded.cached_at RETURNING id`,
+    )
+    .bind(crypto.randomUUID(), app, ref, tipo, x.titulo, JSON.stringify({ authors: x.autor ? [x.autor] : [] }), nowIso())
+    .first<{ id: string }>()
+  return r!.id
 }
 
 /** Otra app deja lo que llevas leído. Mandar lo mismo dos veces no cambia nada. */
@@ -117,10 +156,15 @@ export async function recibirAvances(env: Env, app: string, lista: unknown): Pro
   const dias = new Map<string, [string, string]>()
   for (const a of avances) {
     let enlace = await db.prepare('SELECT estado, content_id FROM enlaces WHERE app = ? AND ref = ?').bind(app, a.ref).first<{ estado: string; content_id: string | null }>()
+    if (!enlace && a.tipo === 'podcast') {
+      // El id del programa es exacto: no hay nada que preguntar.
+      enlace = { estado: 'ligado', content_id: await crearContenido(db, app, a.ref, ContentType.PODCAST, a) }
+      await guardarEnlace(db, app, a, enlace)
+    }
     if (!enlace) {
-      const { ligado } = emparejar(a, await misLibros(db))
-      enlace = { estado: ligado ? 'ligado' : 'por-elegir', content_id: ligado?.id ?? null }
-      await db.prepare('INSERT INTO enlaces (app, ref, titulo, autor, estado, content_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(app, a.ref, a.titulo, a.autor, enlace.estado, enlace.content_id).run()
+      const ligado = emparejar(a, await misLibros(db)).ligado?.id ?? (await ligadoEnOtraApp(db, app, a))
+      enlace = { estado: ligado ? 'ligado' : 'por-elegir', content_id: ligado }
+      await guardarEnlace(db, app, a, enlace)
     }
     const previo = await db.prepare('SELECT segundos, terminado, leido FROM avances WHERE app = ? AND ref = ? AND fecha = ?').bind(app, a.ref, a.fecha).first<{ segundos: number; terminado: number; leido: number }>()
     // Con la misma última lectura puede traer más tiempo: el de otro dispositivo que no tenía internet.
@@ -139,8 +183,8 @@ export async function recibirAvances(env: Env, app: string, lista: unknown): Pro
       .run()
     if (enlace.estado !== 'ligado' || !enlace.content_id) continue
     // Una lectura vieja que llega tarde (otro dispositivo sin internet) suma su tiempo, pero no te regresa de página.
-    if (a.leido > (ultimo ?? 0)) {
-      const { termino } = await ponerEnLista(db, enlace.content_id, { fraccion: a.fraccion, terminado: a.terminado && !previo?.terminado })
+    if (a.tipo !== 'podcast' && a.leido > (ultimo ?? 0)) {
+      const { termino } = await ponerEnLista(db, app, enlace.content_id, { fraccion: a.fraccion, terminado: a.terminado && !previo?.terminado })
       if (termino) await marcar(db, enlace.content_id, a.fecha, { terminado: true })
     }
     dias.set(`${enlace.content_id}|${a.fecha}`, [enlace.content_id, a.fecha])
@@ -189,15 +233,7 @@ export async function elegir(env: Env, app: string, ref: string, eleccion: Elecc
     if (content.type !== ContentType.BOOK) throw badRequest('Eso no es un libro')
     contentId = content.id
   } else if (eleccion.accion === 'nuevo') {
-    // Sin ficha en Open Library: se guarda con lo que dice el propio EPUB.
-    const r = await db
-      .prepare(
-        `INSERT INTO contents (id, source, external_id, type, title, metadata, cached_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (source, type, external_id) DO UPDATE SET cached_at = excluded.cached_at RETURNING id`,
-      )
-      .bind(crypto.randomUUID(), app, ref, ContentType.BOOK, enlace.titulo, JSON.stringify({ authors: enlace.autor ? [enlace.autor] : [] }), nowIso())
-      .first<{ id: string }>()
-    contentId = r!.id
+    contentId = await crearContenido(db, app, ref, ContentType.BOOK, enlace)
   }
   const estado = contentId ? 'ligado' : 'accion' in eleccion && eleccion.accion === 'ignorar' ? 'ignorado' : 'por-elegir'
   await db.prepare('UPDATE enlaces SET estado = ?, content_id = ? WHERE app = ? AND ref = ?').bind(estado, contentId, app, ref).run()
@@ -205,7 +241,7 @@ export async function elegir(env: Env, app: string, ref: string, eleccion: Elecc
   const { results } = await db.prepare('SELECT * FROM avances WHERE app = ? AND ref = ? ORDER BY leido').bind(app, ref).all<FilaAvance>()
   if (contentId && results.length) {
     const ultima = results[results.length - 1]
-    const { termino } = await ponerEnLista(db, contentId, { fraccion: ultima.fraccion, terminado: !!ultima.terminado })
+    const { termino } = await ponerEnLista(db, app, contentId, { fraccion: ultima.fraccion, terminado: !!ultima.terminado })
     if (termino) await marcar(db, contentId, ultima.fecha, { terminado: true })
   }
   // El libro que estaba ligado antes pierde esos minutos en Vital, y el nuevo los gana.
