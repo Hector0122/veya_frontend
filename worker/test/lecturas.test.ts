@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { Avances } from '../src/index'
 import { emparejar, type Avance } from '../src/lecturas'
 import { hoyEn, notaDe, type AvisoVital, type BuzonVital, type Contenido } from '../src/vital'
-import { createHarness } from './fakes'
+import { createHarness, mockFetch } from './fakes'
 
 /** Vital falso con las mismas reglas que su buzón (vital_frontend, cloud-worker/src/buzon.ts). */
 function fakeVital() {
@@ -204,6 +204,53 @@ describe('escuchar en Vibes', () => {
     expect((await h.call('GET', '/enlaces')).body).toEqual([expect.objectContaining({ app: 'vibes', titulo: 'Otro libro', minutos: 30 })])
     const { body } = await h.call('POST', '/enlaces', { app: 'vibes', ref: 'libro-2', accion: 'nuevo' })
     expect(await fila(body.contentId)).toMatchObject({ content: { source: 'vibes', title: 'Otro libro' }, lectura: { fraccion: 0.25 } })
+  })
+})
+
+describe('manga de Vellum', () => {
+  const tomo = (extra: Partial<Avance> = {}) => solaris({ ref: 'manga-berserk', titulo: 'Berserk', autor: '', capitulo: 'Tomo 3', fraccion: 0.45, ...extra })
+  const berserk = {
+    id: 30002, title: { romaji: 'Berserk', english: 'Berserk', native: 'ベルセルク' }, coverImage: { extraLarge: 'https://img/berserk.jpg' },
+    genres: ['Action', 'Horror', 'Fantasy'], startDate: { year: 1989 }, volumes: null,
+    staff: { edges: [
+      { role: 'Story & Art', node: { name: { full: 'Kentarou Miura' } } },
+      { role: 'Translator (English)', node: { name: { full: 'Otra Persona' } } },
+      { role: 'Art Assistant', node: { name: { full: 'Asistente' } } },
+    ] },
+  }
+
+  it('propone la serie de AniList; con un toque queda ligada para todos los tomos', async () => {
+    const pedidos = mockFetch((url, body) => (url.hostname === 'graphql.anilist.co' && body.query.includes('type: MANGA') ? { data: { Page: { media: [berserk] } } } : undefined))
+    expect(await vellum.dejar('vellum', [tomo()])).toEqual({ porElegir: ['Berserk'] })
+    const { body } = await h.call('GET', '/enlaces')
+    expect(body[0].candidatos).toEqual([expect.objectContaining({ title: 'Berserk', type: 'book', source: 'anilist', posterUrl: 'https://img/berserk.jpg', metadata: expect.objectContaining({ authors: ['Kentarou Miura'] }) })])
+    const contentId = body[0].candidatos[0].id
+    await h.call('POST', '/enlaces', { app: 'vellum', ref: 'manga-berserk', contentId })
+    expect(v.lista()).toEqual([{ actividad: 'Libros', fecha: DIA, duracionMin: 10, nota: 'Leí Berserk, voy en «Tomo 3», 45%' }])
+
+    // el siguiente tomo, el mismo día: ya no pregunta y sigue siendo un registro
+    expect(await vellum.dejar('vellum', [tomo({ capitulo: 'Tomo 4', fraccion: 0.1, segundos: 2400, leido: 9000 })])).toEqual({ porElegir: [] })
+    expect(v.lista()).toEqual([expect.objectContaining({ duracionMin: 40, nota: 'Leí Berserk, voy en «Tomo 4», 10%' })])
+    expect(await fila(contentId)).toMatchObject({ status: 'viendo', currentPage: null, lectura: { capitulo: 'Tomo 4' } })
+    pedidos.mockClear()
+    expect((await h.call('GET', '/enlaces')).body).toEqual([])
+    expect(pedidos).not.toHaveBeenCalled()
+  })
+
+  it('si AniList no contesta igual se puede elegir, y los libros no lo consultan', async () => {
+    const pedidos = mockFetch(() => undefined)
+    await vellum.dejar('vellum', [solaris(), tomo()])
+    expect((await h.call('GET', '/enlaces')).body.map((e: any) => [e.ref, e.candidatos])).toEqual([['abc123', []], ['manga-berserk', []]])
+    expect(pedidos).toHaveBeenCalledTimes(1)
+    const { body } = await h.call('POST', '/enlaces', { app: 'vellum', ref: 'manga-berserk', accion: 'nuevo' })
+    expect(await fila(body.contentId)).toMatchObject({ content: { title: 'Berserk', source: 'vellum' } })
+  })
+
+  it('buscarlo a mano busca mangas, y su detalle se refresca como manga', async () => {
+    mockFetch((_url, body) => (body?.variables.search ? { data: { Page: { media: [berserk] } } } : body?.query.includes('type: MANGA') ? { data: { Media: { ...berserk, volumes: 41 } } } : undefined))
+    const { body } = await h.call('GET', '/catalog/books/search?q=berserk&manga=1')
+    expect(body).toEqual([expect.objectContaining({ type: 'book', title: 'Berserk' })])
+    expect((await h.call('GET', `/catalog/${body[0].id}`)).body).toMatchObject({ type: 'book', metadata: { volumes: 41 } })
   })
 })
 

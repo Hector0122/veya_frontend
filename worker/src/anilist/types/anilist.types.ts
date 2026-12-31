@@ -16,6 +16,9 @@ export interface AniListMedia {
   averageScore?: number | null;
   status?: string;
   episodes?: number | null;
+  // solo en manga
+  volumes?: number | null;
+  staff?: { edges?: { role?: string | null; node?: { name?: { full?: string | null } } }[] } | null;
 }
 
 export interface AniListPageResponse {

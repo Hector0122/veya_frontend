@@ -2,7 +2,9 @@
 // Vellum (libros) y Vibes (audiolibros) mandan, por libro y día, cuánto llevas, en qué capítulo
 // y en qué porcentaje vas. Veya lo pone en el libro que corresponde de tu lista y lo deja en
 // Vital (src/vital.ts). El mismo libro leído y escuchado es uno solo: los minutos se suman.
+// Un manga de Vellum es la serie completa (ref 'manga-berserk'): el tomo en el que vas llega como capítulo.
 // Los podcasts de Vibes solo pasan a Vital: no entran a tu lista.
+import { searchManga } from './catalog/catalog.service'
 import { ContentStatus, ContentType } from './common/constants/content.constants'
 import { findContent, nowIso, type Content } from './db'
 import type { Env } from './env'
@@ -197,6 +199,8 @@ export async function recibirAvances(env: Env, app: string, lista: unknown): Pro
 
 // --- Elegir a mano ---
 
+const esManga = (e: { app: string; ref: string }) => e.app === 'vellum' && e.ref.startsWith('manga-')
+
 export interface PorElegir {
   app: string
   ref: string
@@ -216,7 +220,12 @@ export async function porElegir(db: D1Database): Promise<PorElegir[]> {
     .all<{ app: string; ref: string; titulo: string; autor: string; segundos: number }>()
   if (!results.length) return []
   const libros = await misLibros(db)
-  return results.map(({ segundos, ...e }) => ({ ...e, minutos: Math.round(segundos / 60), candidatos: emparejar(e, libros).candidatos }))
+  return Promise.all(results.map(async ({ segundos, ...e }) => {
+    const mios = emparejar(e, libros).candidatos
+    // Un manga casi nunca está ya en tu lista: se propone la serie de AniList para que sea un solo toque.
+    const otros = esManga(e) ? (await searchManga(db, e.titulo, 4)).filter((c) => !mios.some((m) => m.id === c.id)) : []
+    return { ...e, minutos: Math.round(segundos / 60), candidatos: [...mios, ...otros] }
+  }))
 }
 
 export type Eleccion = { contentId: string } | { accion: 'nuevo' | 'ignorar' | 'soltar' }

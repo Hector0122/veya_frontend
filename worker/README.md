@@ -34,6 +34,8 @@ Todo va por service bindings entre Workers de la misma cuenta, sin internet ni l
 - **Vellum** llama `Avances.dejar('vellum', avances)`: por libro y día, el total leído, el capítulo y el
   porcentaje. Si el título y el autor son los de un libro de tu lista (y solo uno), queda ligado; si no,
   espera en `GET /api/enlaces` y lo eliges en Inicio o en Mi lista. Al elegirlo recibe todo lo ya leído.
+- Un manga llega como serie (`ref` = `manga-berserk`) y el tomo en el que vas como capítulo. Al preguntar cuál es, se
+  propone la ficha de AniList; terminar un tomo no termina la serie.
 - **Vibes** llama lo mismo con `'vibes'` por cada audiolibro. Si es un libro que ya lees en Vellum, es el
   mismo título: los minutos del día se suman, la nota dice "Leí y escuché" y tu página no retrocede.
 - **Los podcasts** de Vibes también llegan, por programa y día, y solo pasan a Vital (actividad Podcast). No
@@ -44,7 +46,7 @@ Todo va por service bindings entre Workers de la misma cuenta, sin internet ni l
 - Agregar algo ya terminado también se anota hoy. Si es de hace años, el aviso trae "No fue hoy" para quitarlo.
 - Para sumar otra app, agrégala en `APPS` de `src/lecturas.ts`: las tablas ya llevan `app`.
 
-Orden para desplegar: `vital-cloud`, luego `veya` (con su migración `0002`), luego `vellum` (con su `0003`)
+Orden para desplegar: `vital-cloud`, luego `veya` (con su migración `0002`), luego `vellum` (con sus `0003` y `0004`)
 y `vibes-cloud` (en el repo vibes).
 
 Secretos (`wrangler secret put`): `SYNC_TOKEN`, `TMDB_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`.
