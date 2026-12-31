@@ -26,7 +26,7 @@ function Libro({ libro }: { libro: PorElegir }) {
   const [buscando, setBuscando] = useState(libro.candidatos.length === 0)
   const [texto, setTexto] = useState(libro.titulo.replace(/\s*\([^)]*\)/g, '')) // sin "(Trad. …)"
   const buscado = useDebouncedValue(texto)
-  const busqueda = useBookSearch(buscando ? buscado : '')
+  const busqueda = useBookSearch(buscando ? buscado : '', libro.app === 'vellum' && libro.ref.startsWith('manga-'))
   const mandar = (eleccion: Eleccion) => elegir.mutate({ libro, eleccion })
   const opciones = buscando ? (busqueda.data ?? []).slice(0, 8) : libro.candidatos
 

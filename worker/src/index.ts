@@ -65,7 +65,7 @@ async function route(req: Request, env: Env, url: URL, path: string, ctx?: Conte
 
   // Rutas fijas primero: si no, /catalog/:id las capturaría como si fueran un id.
   if (method === 'GET' && path === '/catalog/search') return json(await catalog.search(searchQuery(url)))
-  if (method === 'GET' && path === '/catalog/books/search') return json(await catalog.searchBooks(searchQuery(url)))
+  if (method === 'GET' && path === '/catalog/books/search') return json(await (url.searchParams.has('manga') ? catalog.searchManga : catalog.searchBooks)(searchQuery(url)))
   if (method === 'GET' && path === '/catalog/trending') return json(await catalog.trending())
   if (method === 'GET' && path === '/catalog/recommendations') {
     const { type } = validate({ type: url.searchParams.get('type') ?? undefined }, { type: { oneOf: [ContentType.BOOK] } })

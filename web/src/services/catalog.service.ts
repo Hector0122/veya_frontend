@@ -18,8 +18,8 @@ export const catalogService = {
 
   getById: (id: string) => api.get<Content>(`/catalog/${id}`).then((r) => r.data),
 
-  searchBooks: (query: string) =>
-    api.get<Content[]>('/catalog/books/search', { params: { q: query } }).then((r) => r.data),
+  searchBooks: (query: string, manga = false) =>
+    api.get<Content[]>('/catalog/books/search', { params: { q: query, ...(manga ? { manga: '1' } : {}) } }).then((r) => r.data),
 
   bookRecommendations: () =>
     api

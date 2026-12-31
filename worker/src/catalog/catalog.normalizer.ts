@@ -109,6 +109,24 @@ export function normalizeAniListMedia(media: AniListMedia): NormalizedContent {
   };
 }
 
+/** Un manga entra a la lista de libros, con una ficha por serie. */
+export function normalizeAniListManga(media: AniListMedia): NormalizedContent {
+  // "Story & Art", "Original Story", "Art"… y no traductores ni asistentes
+  const authors = (media.staff?.edges ?? [])
+    .filter((e) => /^(original )?(story|art|creator|story & art)\b(?!.*assist)/i.test(e.role ?? ''))
+    .flatMap((e) => e.node?.name?.full ?? []);
+  return {
+    ...normalizeAniListMedia(media),
+    type: ContentType.BOOK,
+    genres: media.genres?.length ? normalizeBookSubjects(media.genres) : [],
+    metadata: {
+      authors: [...new Set(authors)],
+      volumes: media.volumes ?? null,
+      firstPublishYear: media.startDate?.year ?? null,
+    },
+  };
+}
+
 function openLibraryCover(coverId?: number | null): string | null {
   return coverId && coverId > 0
     ? `${OPEN_LIBRARY_COVER_BASE}/${coverId}-L.jpg`

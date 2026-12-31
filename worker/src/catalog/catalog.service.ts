@@ -1,9 +1,11 @@
 import { anilist } from '../anilist/anilist.service'
+import { ContentType } from '../common/constants/content.constants'
 import { cacheAll, findContent, nowIso, toContent, toDateOnly, type Content } from '../db'
 import { notFound } from '../http'
 import { openLibrary } from '../openlibrary/openlibrary.service'
 import type { TmdbClient } from '../tmdb/tmdb.service'
 import {
+  normalizeAniListManga,
   normalizeAniListMedia,
   normalizeOpenLibrarySearchDoc,
   normalizeOpenLibraryWork,
@@ -13,6 +15,9 @@ import {
 import type { NormalizedContent } from './types/normalized-content.type'
 
 const isContent = (item: NormalizedContent | null): item is NormalizedContent => item !== null
+
+export const searchManga = async (db: D1Database, query: string, cuantos?: number) =>
+  cacheAll(db, (await anilist.searchManga(query, cuantos)).map(normalizeAniListManga))
 
 export function catalogService(db: D1Database, tmdb: TmdbClient) {
   /** Trending audiovisual: TMDB (películas y series) + AniList. */
@@ -35,6 +40,10 @@ export function catalogService(db: D1Database, tmdb: TmdbClient) {
       const mediaType = type === 'series' ? 'tv' : 'movie'
       const details = mediaType === 'tv' ? await tmdb.getTvDetails(externalId) : await tmdb.getMovieDetails(externalId)
       return details ? normalizeTmdbDetails(details, mediaType) : null
+    }
+    if (source === 'anilist' && type === ContentType.BOOK) {
+      const media = await anilist.getMangaById(Number(externalId))
+      return media ? normalizeAniListManga(media) : null
     }
     if (source === 'anilist') {
       const media = await anilist.getById(Number(externalId))
@@ -66,6 +75,9 @@ export function catalogService(db: D1Database, tmdb: TmdbClient) {
     async searchBooks(query: string) {
       return cacheAll(db, (await openLibrary.search(query)).map(normalizeOpenLibrarySearchDoc))
     },
+
+    /** Manga (AniList): una serie por resultado. Open Library los tiene tomo por tomo y muchas veces sin portada. */
+    searchManga: (query: string) => searchManga(db, query),
 
     /** Detalle desde la caché local (contents), refrescado desde la fuente. */
     async getById(id: string) {
