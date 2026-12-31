@@ -1,7 +1,7 @@
 import { api } from './api'
 import type { Content } from '../types/content'
 
-/** Un libro de otra app (Vellum) que Veya no supo cuál es. */
+/** Un libro de otra app (Vellum o Vibes) que Veya no supo cuál es. */
 export interface PorElegir {
   app: string
   ref: string

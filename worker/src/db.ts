@@ -33,7 +33,7 @@ export interface UserContent {
   finishedAt: string | null
   notes: string | null
   content: Content
-  /** Libros ligados a otra app (Vellum): dónde vas ahí. */
+  /** Libros ligados a otra app (Vellum o Vibes): dónde vas ahí. */
   lectura?: Lectura
 }
 

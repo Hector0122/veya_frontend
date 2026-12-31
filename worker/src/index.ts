@@ -1,7 +1,7 @@
 // API de veya: el mismo contrato que el backend Nest (/catalog/*, /tracking)
 // bajo /api, con D1 en vez de Postgres. Sin cuentas: todo /api/* exige la
-// llave personal (secreto SYNC_TOKEN). Vellum entra por la clase `Avances`
-// (service binding), y Veya le avisa a Vital lo que lees y ves.
+// llave personal (secreto SYNC_TOKEN). Vellum y Vibes entran por la clase
+// `Avances` (service binding), y Veya le avisa a Vital lo que lees, escuchas y ves.
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import { aiClient } from './ai/ai.service'
 import { isAuthorized } from './auth'
@@ -138,7 +138,7 @@ async function route(req: Request, env: Env, url: URL, path: string, ctx?: Conte
     return json({ success: true })
   }
 
-  // Libros de Vellum que Veya no supo cuáles son.
+  // Libros de Vellum o Vibes que Veya no supo cuáles son.
   if (path === '/enlaces') {
     if (method === 'GET') return json(await porElegir(env.DB))
     if (method === 'POST') {

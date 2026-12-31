@@ -12,6 +12,8 @@ export enum ContentType {
   SERIES = 'series',
   ANIME = 'anime',
   BOOK = 'book',
+  /** Programa de podcast que escuchas en Vibes. No está en tu lista ni en la búsqueda: solo pasa a Vital. */
+  PODCAST = 'podcast',
 }
 
 /** Origen/catálogo externo del contenido. */
