@@ -36,7 +36,7 @@ export function formatAuthors(
     : names.join(', ');
 }
 
-/** Porcentaje leído de un libro (0–100): por páginas o, sin total, el de Vellum. Null si no se sabe. */
+/** Porcentaje leído de un libro (0–100): por páginas o, sin total, el de Vellum o Vibes. Null si no se sabe. */
 export function readingPercent(row: {
   currentPage: number | null;
   totalPages: number | null;

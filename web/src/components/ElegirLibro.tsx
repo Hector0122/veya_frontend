@@ -8,7 +8,7 @@ import type { Eleccion, PorElegir } from '../services/enlaces.service'
 import type { Content } from '../types/content'
 import { formatAuthors } from '../utils/format'
 
-/** Lo que leíste en Vellum y Veya no supo qué libro es: lo eliges una vez y ya queda ligado. */
+/** Lo que leíste en Vellum o escuchaste en Vibes y Veya no supo qué libro es: lo eliges una vez y ya queda ligado. */
 export function ElegirLibro() {
   const { data } = usePorElegir()
   if (!data?.length) return null
@@ -30,12 +30,14 @@ function Libro({ libro }: { libro: PorElegir }) {
   const mandar = (eleccion: Eleccion) => elegir.mutate({ libro, eleccion })
   const opciones = buscando ? (busqueda.data ?? []).slice(0, 8) : libro.candidatos
 
+  const oido = libro.app === 'vibes'
+
   return (
     <div className="tarjeta elegir-libro">
-      <span className="etiqueta">Lo leíste en Vellum</span>
+      <span className="etiqueta">{oido ? 'Lo escuchaste en Vibes' : 'Lo leíste en Vellum'}</span>
       <h2>¿Cuál es «{libro.titulo}»?</h2>
       <p className="pista">
-        {[libro.autor, libro.minutos >= 1 && `${libro.minutos} min leídos`].filter(Boolean).join(' · ')}
+        {[libro.autor, libro.minutos >= 1 && `${libro.minutos} min ${oido ? 'escuchados' : 'leídos'}`].filter(Boolean).join(' · ')}
       </p>
       {buscando ? (
         <label className="buscar-input">

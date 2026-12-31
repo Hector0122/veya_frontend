@@ -3,7 +3,7 @@ import { enlacesService, type Eleccion } from '../../services/enlaces.service'
 import { Toast } from '../../toast'
 import { queryKeys } from './queryKeys'
 
-/** Libros de Vellum que esperan que elijas cuál son. */
+/** Libros de Vellum o Vibes que esperan que elijas cuál son. */
 export function usePorElegir() {
   return useQuery({ queryKey: queryKeys.enlaces(), queryFn: enlacesService.porElegir })
 }

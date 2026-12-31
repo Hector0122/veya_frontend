@@ -156,7 +156,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-md) 0; 
   .hero-titulo { font-size: 34px; }
 }
 
-/* ---- Elegir qué libro es (Vellum) ---- */
+/* ---- Elegir qué libro es (Vellum, Vibes) ---- */
 .elegir-libros { display: grid; gap: var(--space-sm); }
 .elegir-libro { display: flex; flex-direction: column; gap: var(--space-xs); max-width: 640px; }
 .elegir-libro .etiqueta { margin: 0; }
